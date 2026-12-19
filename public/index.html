@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Locadora Rebobina 2000 — Corrida 3D Multiplayer</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- 3D WebGL Viewport -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Subtle CRT scanlines overlay (atmospheric, pointer-events: none) -->
+  <div class="crt-scanlines"></div>
+
+  <!-- Confetti canvas -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- LOBBY / ENTRY SCREEN -->
+  <div id="lobby-overlay" class="lobby-overlay">
+    <div class="lobby-card">
+      <div class="vhs-badge">REC ● SP • 1999</div>
+      <h1 class="neon-title">
+        <span>LOCADORA</span>
+        <strong>REBOBINA 2000</strong>
+      </h1>
+      <p class="lobby-sub">
+        Saia da casa, se perca nos becos e muros da vila e seja um dos
+        <strong>3 primeiros</strong> a abrir a porta da locadora e garantir seu filme!
+      </p>
+
+      <div class="lobby-form">
+        <label for="player-name-input">SEU APELIDO</label>
+        <input id="player-name-input" type="text" maxlength="16" placeholder="Ex.: Dudu_99" autocomplete="off" />
+        <button id="play-btn" class="btn-primary">▶ ENTRAR NA CORRIDA</button>
+        <button id="play-bots-btn" class="btn-secondary">🤖 CORRER COM 2 BOTS (PRÁTICA)</button>
+      </div>
+
+      <div class="lobby-legend">
+        <div><strong>🎁 23 Presentes no mapa:</strong> 9 Tênis Rápido • 7 Setas • 5 Carona • 2 Pause Geral</div>
+        <div><strong>📱 Mobile:</strong> Bola rolante gira (esq./dir.) e acelera (cima/baixo)</div>
+        <div><strong>💻 PC:</strong> WASD/Setas (gira e anda) • mouse opcional • E abre porta • F usa bônus</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- IN-GAME HUD -->
+  <div id="hud" class="hud hidden">
+    <!-- Top bar -->
+    <div class="hud-top">
+      <div class="hud-left-badges">
+        <div id="round-badge" class="pill-badge">RODADA 1</div>
+        <div id="players-badge" class="pill-badge">👥 1</div>
+        <button id="add-bots-btn" class="pill-btn" title="Adicionar bots para praticar">+ BOT</button>
+        <button id="mute-btn" class="pill-btn" title="Ligar/Desligar áudio">🔊</button>
+      </div>
+
+      <!-- Fixed transparent stock counter (exact remaining per type!) -->
+      <div id="stock-counter" class="stock-counter"></div>
+    </div>
+
+    <!-- Grace countdown when 1st already reached the store -->
+    <div id="grace-banner" class="grace-banner hidden"></div>
+
+    <!-- Global transparent alert feed -->
+    <div id="alert-feed" class="alert-feed"></div>
+
+    <!-- Center crosshair dot -->
+    <div class="crosshair"></div>
+
+    <!-- Active buff feedback -->
+    <div id="active-buff-bar" class="active-buff-bar hidden">
+      <div id="active-buff-text" class="active-buff-text"></div>
+      <div class="active-buff-track"><div id="active-buff-fill" class="active-buff-fill"></div></div>
+    </div>
+
+    <!-- Personal indicator pills -->
+    <div id="arrow-hud-indicator" class="personal-pill hidden">➤ SETAS SECRETAS ATIVAS (SÓ VOCÊ VÊ)</div>
+    <div id="car-autopilot-badge" class="personal-pill car hidden">🚗 CARONA AUTOMÁTICA ATIVA</div>
+
+    <!-- Door prompt button -->
+    <button id="door-prompt" class="door-prompt hidden">🚪 ABRIR PORTA DA LOCADORA [E]</button>
+
+    <!-- Bottom Controls: Rolling-Ball Joystick (left) + Minimalist Inventory Slot (right) -->
+    <div class="hud-bottom">
+      <!-- Virtual analog joystick: OUTER BALL with ROLLING MINI BALL inside (move + rotate!) -->
+      <div id="rolling-joystick" class="rolling-joystick" aria-label="Controle direcional bola rolante">
+        <div class="joy-ring-guide"></div>
+        <div class="joy-axis-cross"></div>
+        <span class="joy-dir-hint up">▲</span>
+        <span class="joy-dir-hint down">▼</span>
+        <span class="joy-dir-hint left">↺</span>
+        <span class="joy-dir-hint right">↻</span>
+        <div id="rolling-knob" class="rolling-knob">
+          <div class="knob-stripe"></div>
+          <div class="knob-gloss"></div>
+        </div>
+        <span class="joy-label">GIRAR • ANDAR</span>
+      </div>
+
+      <!-- Minimalist inventory button -->
+      <div class="right-controls">
+        <button id="inventory-slot" class="inventory-slot" title="Ativar bônus (F / Q)">
+          <span id="inv-icon" class="inv-icon">🎁</span>
+          <span id="inv-label" class="inv-label">VAZIO</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- VHS / TV || PAUSE OVERLAY (shown when frozen by Pause Geral) -->
+  <div id="vhs-pause-overlay" class="vhs-pause-overlay hidden">
+    <div class="vhs-tracking-bar"></div>
+    <div class="vhs-static-noise"></div>
+    <div class="vhs-pause-content">
+      <div class="vhs-osd-top">
+        <span>PLAY ▶?</span>
+        <span>CH 03 • VIDEO</span>
+      </div>
+      <div class="vhs-pause-symbol">
+        <span class="pause-bars">||</span>
+        <span class="pause-word">PAUSE</span>
+      </div>
+      <div id="vhs-pause-by" class="vhs-pause-sub">Alguém ativou PAUSE GERAL</div>
+      <div id="vhs-pause-timer" class="vhs-pause-timer">RETOMANDO EM 5.0s</div>
+    </div>
+  </div>
+
+  <!-- PODIUM & NOSTALGIC MOVIE SHELF DRAFT MODAL -->
+  <div id="draft-modal" class="draft-modal hidden">
+    <div class="draft-card">
+      <div class="vhs-badge">🏁 PÓDIO DA LOCADORA</div>
+      <h2 class="draft-title">ESCOLHA SEU FILME DE LANÇAMENTO</h2>
+      <p id="draft-status" class="draft-status">Aguardando vencedores...</p>
+
+      <div id="podium-list" class="podium-list"></div>
+      <div id="movie-shelf" class="movie-shelf"></div>
+      <div id="next-round-banner" class="next-round-banner hidden"></div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>
